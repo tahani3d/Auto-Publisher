@@ -25,7 +25,11 @@ class Database:
         self.conn.execute("PRAGMA foreign_keys = ON")
         if self.path != ":memory:":
             self.conn.execute("PRAGMA journal_mode = WAL")
-        self.migrate()
+        try:
+            self.migrate()
+        except Exception:
+            self.conn.close()
+            raise
 
     # -- schema -----------------------------------------------------------
     def current_version(self) -> int:
