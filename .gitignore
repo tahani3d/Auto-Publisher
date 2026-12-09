@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+thumbs/
+.env
+*.key
+config.json
+build/
+dist/
+.gradle/
+local.properties

@@ -1,0 +1,9 @@
+{
+  "database_path": "autopublisher.db",
+  "thumbnail_cache_dir": "thumbs",
+  "scan": {
+    "recursive": true,
+    "sort": "name"
+  },
+  "_note": "Stage 1 only. API keys/tokens are NEVER stored here; later stages use the OS keystore / GitHub Secrets."
+}
