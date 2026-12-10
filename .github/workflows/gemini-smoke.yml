@@ -1,0 +1,42 @@
+name: Gemini smoke test (manual, real API)
+
+# Manual only. Uses YOUR free Gemini key stored in Settings -> Secrets and variables -> Actions
+# as GEMINI_API_KEY. Sends ONE generated test image (no personal data). Nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Gemini model name (see AI Studio for free-tier models)"
+        required: false
+        default: "gemini-3.5-flash"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Make one test image
+        run: |
+          mkdir smoke_photos
+          python -c "
+          from PIL import Image, ImageDraw
+          im = Image.new('RGB', (640, 480), (230, 190, 120))
+          d = ImageDraw.Draw(im)
+          d.rectangle((180, 140, 460, 360), fill=(120, 60, 30))
+          d.ellipse((250, 90, 390, 190), outline=(90, 40, 20), width=14)
+          im.save('smoke_photos/bag.jpg')"
+      - name: Generate a caption with real Gemini (free tier)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PYTHONPATH: core
+          MODEL: ${{ github.event.inputs.model }}
+        run: |
+          python -m autopublisher_core.cli caption --folder smoke_photos --db smoke.db \
+            --gemini-model "$MODEL"
