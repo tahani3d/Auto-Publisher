@@ -55,3 +55,61 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         """,
     ),
 ]
+
+MIGRATIONS.append((
+    2,
+    "ai engine: caption profiles, captions, provider state",
+    """
+    CREATE TABLE caption_profiles (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT NOT NULL UNIQUE,
+        config      TEXT NOT NULL,
+        is_default  INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    );
+
+    ALTER TABLE folders ADD COLUMN profile_id INTEGER REFERENCES caption_profiles(id) ON DELETE SET NULL;
+    ALTER TABLE contents ADD COLUMN caption_review TEXT NOT NULL DEFAULT 'none';
+
+    CREATE TABLE captions (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        content_id  TEXT REFERENCES contents(id) ON DELETE SET NULL,  -- history survives content removal
+        profile_id  INTEGER,
+        text        TEXT NOT NULL,        -- final text (body + contact + hashtags)
+        body_text   TEXT NOT NULL,        -- AI-written body only (used for repetition checks)
+        provider    TEXT NOT NULL,
+        model       TEXT,
+        similarity  REAL,
+        review_status TEXT NOT NULL DEFAULT 'suggested',
+        is_selected INTEGER NOT NULL DEFAULT 0,
+        note        TEXT,
+        created_at  TEXT NOT NULL
+    );
+    CREATE INDEX idx_captions_content ON captions(content_id);
+
+    CREATE TABLE ai_providers (
+        name          TEXT PRIMARY KEY,
+        blocked_until REAL,
+        block_reason  TEXT,
+        permanent     INTEGER NOT NULL DEFAULT 0,
+        updated_at    REAL
+    );
+
+    CREATE TABLE ai_usage (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider TEXT NOT NULL,
+        ts       REAL NOT NULL
+    );
+    CREATE INDEX idx_ai_usage ON ai_usage(provider, ts);
+
+    CREATE TABLE generation_log (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL,
+        content_id TEXT,
+        provider   TEXT,
+        success    INTEGER NOT NULL,
+        message    TEXT
+    );
+    """,
+))

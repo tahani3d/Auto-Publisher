@@ -36,6 +36,7 @@ class Content:
     enabled: bool
     file_missing: bool
     error_message: str | None
+    caption_review: str = "none"   # none | suggested | approved
 
     @classmethod
     def from_row(cls, r) -> "Content":
@@ -46,6 +47,7 @@ class Content:
             height=r["height"], added_at=r["added_at"], sort_order=r["sort_order"],
             status=r["status"], enabled=bool(r["enabled"]),
             file_missing=bool(r["file_missing"]), error_message=r["error_message"],
+            caption_review=r["caption_review"],
         )
 
 
@@ -137,6 +139,11 @@ class ContentRepository:
         self.db.execute(
             "UPDATE contents SET status=?, error_message=? WHERE id=?", (status, error, content_id)
         )
+
+    def set_caption_review(self, content_id: str, review: str) -> None:
+        if review not in ("none", "suggested", "approved"):
+            raise ValueError(review)
+        self.db.execute("UPDATE contents SET caption_review=? WHERE id=?", (review, content_id))
 
     def set_enabled(self, content_id: str, enabled: bool) -> None:
         """Enable/disable publishing of one item without deleting it."""

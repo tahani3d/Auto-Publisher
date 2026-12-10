@@ -98,3 +98,76 @@ def make_thumbnail(path: str | Path, out_path: str | Path, max_side: int = 320) 
     except Exception:
         return False
     return False
+
+
+# ---- images for AI ---------------------------------------------------------
+class MediaError(Exception):
+    pass
+
+
+def _to_jpeg_bytes(im, max_side: int) -> bytes:
+    import io
+    from PIL import ImageOps
+
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    im.thumbnail((max_side, max_side))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=85)
+    return buf.getvalue()
+
+
+def prepare_for_ai(path: str | Path, max_side: int = 1024, video_frames: int = 3) -> list[bytes]:
+    """JPEG bytes to send to an AI service. Downscaled to limit data sent externally.
+
+    Images -> one JPEG. Videos -> up to `video_frames` evenly spaced frames (needs ffmpeg).
+    """
+    import io
+
+    from PIL import Image
+
+    p = Path(path)
+    if not p.exists():
+        raise MediaError("فایل پیدا نشد.")
+    kind = media_type_for(p)
+    if kind == "image":
+        try:
+            with Image.open(p) as im:
+                return [_to_jpeg_bytes(im, max_side)]
+        except Exception as e:
+            raise MediaError(f"تصویر قابل خواندن نیست: {e}") from None
+    if kind == "video":
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise MediaError("برای تحلیل ویدئو، ffmpeg لازم است و نصب نشده است.")
+        duration = _video_duration(p)
+        times = [0.0] if not duration else [duration * f for f in
+                                            [(i + 0.5) / video_frames for i in range(video_frames)]]
+        frames: list[bytes] = []
+        for t in times:
+            try:
+                out = subprocess.run(
+                    [ffmpeg, "-v", "error", "-ss", f"{t:.2f}", "-i", str(p), "-frames:v", "1",
+                     "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"],
+                    capture_output=True, timeout=60, check=True).stdout
+                if out:
+                    with Image.open(io.BytesIO(out)) as im:
+                        frames.append(_to_jpeg_bytes(im, max_side))
+            except Exception:
+                continue
+        if not frames:
+            raise MediaError("از ویدئو فریمی استخراج نشد.")
+        return frames
+    raise MediaError("نوع فایل پشتیبانی نمی‌شود.")
+
+
+def _video_duration(path: Path) -> float | None:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    try:
+        out = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, timeout=30, check=True).stdout.strip()
+        return float(out)
+    except Exception:
+        return None

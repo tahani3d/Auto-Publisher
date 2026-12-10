@@ -1,9 +1,11 @@
 {
+  "_note": "Example only (no config loader yet; the UI stages will read settings). NEVER put API keys here: Gemini key comes from the GEMINI_API_KEY environment variable.",
   "database_path": "autopublisher.db",
   "thumbnail_cache_dir": "thumbs",
-  "scan": {
-    "recursive": true,
-    "sort": "name"
-  },
-  "_note": "Stage 1 only. API keys/tokens are NEVER stored here; later stages use the OS keystore / GitHub Secrets."
+  "ai": {
+    "provider_order": ["gemini", "ollama"],
+    "gemini": { "model": "gemini-3.5-flash", "key_env_var": "GEMINI_API_KEY", "local_rpm_limit": 5, "local_rpd_limit": 100 },
+    "ollama": { "host": "http://127.0.0.1:11434", "model": "gemma3:4b" },
+    "auto_approve_captions": false
+  }
 }
